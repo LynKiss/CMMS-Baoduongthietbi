@@ -1,0 +1,89 @@
+@import "antd/dist/reset.css";
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-plex-mono);
+  --color-background: var(--color-background);
+  --color-text: var(--color-text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-jakarta), sans-serif;
+}
+
+#__next {
+  min-height: 100vh;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+}
+
+.app-theme {
+  min-height: 100vh;
+}
+
+.section-screen {
+  min-height: 100svh;
+}
+
+.page-shell {
+  background:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--color-primary-muted) 80%, transparent) 0%, transparent 30%),
+    linear-gradient(180deg, var(--color-background) 0%, var(--color-background-alt) 100%);
+}
+
+.glass-panel {
+  background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 20px 60px var(--color-shadow);
+  backdrop-filter: blur(18px);
+}
+
+.section-title {
+  font-size: clamp(2rem, 4vw, 4.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+
+.eyebrow {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ant-app {
+  color: var(--color-text);
+}
