@@ -35,7 +35,6 @@ import {
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
-  ClockCircleOutlined,
   DollarOutlined,
   EnvironmentOutlined,
   FieldTimeOutlined,
@@ -537,15 +536,14 @@ export default function ChiTietCongViecPage() {
                   )}
                 />
 
-                <Divider orientation="left" style={{ marginTop: 32 }}>
+                <Divider style={{ marginTop: 32 }}>
                   Giao dịch kho liên quan
                 </Divider>
                 {(workOrder.inventoryTransactions || []).length === 0 ? (
                   <Empty description="Chưa có giao dịch kho" image={Empty.PRESENTED_IMAGE_SIMPLE} />
                 ) : (
                   <Timeline
-                    mode="left"
-                    items={(workOrder.inventoryTransactions || []).map((tx) => ({
+                  items={(workOrder.inventoryTransactions || []).map((tx) => ({
                       key: tx.id,
                       color: tx.type === "RECEIPT" ? "green" : "red",
                       label: (

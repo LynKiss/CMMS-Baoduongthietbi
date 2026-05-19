@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { App, Button, Card, Form, Input, Modal, Select, Space, Table, Tag } from "antd";
@@ -18,6 +18,7 @@ export default function SuCoPage() {
   const searchParams = useSearchParams();
   const initialOpenCreate = searchParams.get("openCreate") === "1";
   const initialAssetId = searchParams.get("assetId") || undefined;
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [tickets, setTickets] = useState<TicketRecord[]>([]);
   const [assets, setAssets] = useState<AssetRecord[]>([]);
   const [users, setUsers] = useState<AuthUser[]>([]);
@@ -31,30 +32,31 @@ export default function SuCoPage() {
   const [createdRange, setCreatedRange] = useState<DateRangeValue>(null);
   const [updatedRange, setUpdatedRange] = useState<DateRangeValue>(null);
 
-  const loadData = async () => {
+  const isAdmin = currentUser?.role === "ADMIN";
+
+  const loadData = useCallback(async () => {
     if (!token) return;
-    const [ticketResult, assetResult, userResult] = await Promise.all([
+    const [profileResult, ticketResult, assetResult] = await Promise.all([
+      apiRequest<AuthUser>("/profile", { token }),
       apiRequest<PaginatedResponse<TicketRecord>>("/tickets?limit=100", { token }),
       apiRequest<PaginatedResponse<AssetRecord>>("/assets?limit=100", { token }),
-      apiRequest<PaginatedResponse<AuthUser>>("/users?limit=100", { token }),
     ]);
+    setCurrentUser(profileResult);
     setTickets(ticketResult.data);
     setAssets(assetResult.data);
-    setUsers(userResult.data);
-  };
+
+    if (profileResult.role === "ADMIN") {
+      const userResult = await apiRequest<PaginatedResponse<AuthUser>>("/users?limit=100", { token });
+      setUsers(userResult.data);
+    } else {
+      setUsers([]);
+    }
+  }, [token]);
 
   useEffect(() => {
-    if (!token) return;
-    Promise.all([
-      apiRequest<PaginatedResponse<TicketRecord>>("/tickets?limit=100", { token }),
-      apiRequest<PaginatedResponse<AssetRecord>>("/assets?limit=100", { token }),
-      apiRequest<PaginatedResponse<AuthUser>>("/users?limit=100", { token }),
-    ]).then(([ticketResult, assetResult, userResult]) => {
-      setTickets(ticketResult.data);
-      setAssets(assetResult.data);
-      setUsers(userResult.data);
-    });
-  }, [token]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadData();
+  }, [loadData]);
 
   const filteredTickets = useMemo(
     () =>
@@ -84,7 +86,7 @@ export default function SuCoPage() {
   };
 
   const assignTicket = async () => {
-    if (!token || !selectedTicket) return;
+    if (!token || !selectedTicket || !isAdmin) return;
     const values = await assignForm.validateFields();
     await apiRequest(`/tickets/${selectedTicket.id}/assign`, {
       method: "PATCH",
@@ -99,7 +101,7 @@ export default function SuCoPage() {
   };
 
   const createWorkOrder = async (ticket: TicketRecord) => {
-    if (!token) return;
+    if (!token || !isAdmin) return;
     const result = await apiRequest<{ message?: string; existed?: boolean; workOrder?: { id: string }; id?: string }>(
       `/tickets/${ticket.id}/work-order`,
       { method: "POST", token, body: {} }
@@ -107,7 +109,7 @@ export default function SuCoPage() {
 
     const workOrderId = result.workOrder?.id || result.id;
     if (result.existed && workOrderId) {
-      message.info("Sự cố này đã có work order, đang mở trang chi tiết");
+      message.info("Sự cố này đã có lệnh công việc, đang mở trang chi tiết");
       window.location.href = `/console/cong-viec/${workOrderId}`;
       return;
     }
@@ -122,7 +124,14 @@ export default function SuCoPage() {
   };
 
   return (
-    <Card title="Quản lý sự cố" extra={<Button type="primary" onClick={() => setOpenCreate(true)}>Tạo yêu cầu sự cố</Button>}>
+    <Card
+      title="Quản lý sự cố"
+      extra={
+        <Button type="primary" onClick={() => setOpenCreate(true)}>
+          Tạo yêu cầu sự cố
+        </Button>
+      }
+    >
       <ListFilterToolbar
         keyword={keyword}
         onKeywordChange={setKeyword}
@@ -142,7 +151,7 @@ export default function SuCoPage() {
         searchPlaceholder="Tìm theo mã sự cố, tiêu đề, mô tả, tài sản"
       />
 
-      <Table
+      <Table<TicketRecord>
         rowKey="id"
         dataSource={filteredTickets}
         columns={[
@@ -153,27 +162,35 @@ export default function SuCoPage() {
             render: (_, record) =>
               record.asset ? <Link href={`/console/tai-san/${record.asset.id}`}>{record.asset.name}</Link> : record.assetId,
           },
-          { title: "Ưu tiên", dataIndex: "priority", render: (value: string) => <Tag color={value === "CRITICAL" ? "red" : value === "HIGH" ? "orange" : "blue"}>{value}</Tag> },
+          {
+            title: "Ưu tiên",
+            dataIndex: "priority",
+            render: (value: string) => <Tag color={value === "CRITICAL" ? "red" : value === "HIGH" ? "orange" : "blue"}>{value}</Tag>,
+          },
           { title: "Trạng thái", dataIndex: "status", render: (value: string) => <Tag>{value}</Tag> },
           { title: "Người báo", render: (_, record) => record.requester?.name ?? record.requesterId },
           {
             title: "Thao tác",
-            render: (_, record: TicketRecord) => (
+            render: (_, record) => (
               <Space>
                 <Button>
                   <Link href={`/console/su-co/${record.id}`}>Chi tiết</Link>
                 </Button>
-                <Button
-                  onClick={() => {
-                    setSelectedTicket(record);
-                    setOpenAssign(true);
-                  }}
-                >
-                  Phân công
-                </Button>
-                <Button type="primary" onClick={() => void createWorkOrder(record)}>
-                  Tạo Work Order
-                </Button>
+                {isAdmin ? (
+                  <>
+                    <Button
+                      onClick={() => {
+                        setSelectedTicket(record);
+                        setOpenAssign(true);
+                      }}
+                    >
+                      Phân công
+                    </Button>
+                    <Button type="primary" onClick={() => void createWorkOrder(record)}>
+                      Tạo Work Order
+                    </Button>
+                  </>
+                ) : null}
               </Space>
             ),
           },
@@ -185,15 +202,21 @@ export default function SuCoPage() {
           <Form.Item name="assetId" label="Tài sản" rules={[{ required: true }]}>
             <SearchSelect options={assets.map((item) => ({ value: item.id, label: `${item.assetCode} - ${item.name}` }))} />
           </Form.Item>
-          <Form.Item name="title" label="Tiêu đề" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="description" label="Mô tả sự cố" rules={[{ required: true }]}><Input.TextArea rows={4} /></Form.Item>
+          <Form.Item name="title" label="Tiêu đề" rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="description" label="Mô tả sự cố" rules={[{ required: true }]}>
+            <Input.TextArea rows={4} />
+          </Form.Item>
           <Form.Item name="priority" label="Mức độ ưu tiên" rules={[{ required: true }]}>
-            <Select options={[
-              { value: "LOW", label: "Thấp" },
-              { value: "MEDIUM", label: "Trung bình" },
-              { value: "HIGH", label: "Cao" },
-              { value: "CRITICAL", label: "Khẩn cấp" },
-            ]} />
+            <Select
+              options={[
+                { value: "LOW", label: "Thấp" },
+                { value: "MEDIUM", label: "Trung bình" },
+                { value: "HIGH", label: "Cao" },
+                { value: "CRITICAL", label: "Khẩn cấp" },
+              ]}
+            />
           </Form.Item>
         </Form>
       </Modal>

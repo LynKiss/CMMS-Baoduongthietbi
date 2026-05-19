@@ -32,7 +32,7 @@ export default function ChiTietLichBaoTriPage() {
           <Descriptions.Item label="Loại lịch"><Tag>{schedule.scheduleType}</Tag></Descriptions.Item>
           <Descriptions.Item label="Tần suất">{schedule.frequencyValue} {schedule.frequencyUnit}</Descriptions.Item>
           <Descriptions.Item label="Ngày đến hạn">{schedule.nextDueDate || "Chưa có"}</Descriptions.Item>
-          <Descriptions.Item label="Tự sinh work order">{schedule.autoGenerateWorkOrder ? "Có" : "Không"}</Descriptions.Item>
+          <Descriptions.Item label="Tự sinh lệnh công việc">{schedule.autoGenerateWorkOrder ? "Có" : "Không"}</Descriptions.Item>
         </Descriptions>
       </Card>
 

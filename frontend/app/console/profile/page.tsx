@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   App,
@@ -19,7 +19,6 @@ import {
   Badge,
   Space,
   Spin,
-  Modal,
 } from "antd";
 import {
   UserOutlined,
@@ -55,7 +54,7 @@ interface Notification {
 }
 
 export default function ProfilePage() {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,7 +67,7 @@ export default function ProfilePage() {
 
   const token = authStorage.getToken();
 
-  const fetchUserProfile = async () => {
+  const fetchUserProfile = useCallback(async () => {
     if (!token) return;
     try {
       const data = await apiRequest<AuthUser>("/profile", { token });
@@ -88,9 +87,9 @@ export default function ProfilePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [form, token]);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     if (!token) return;
     try {
       const data = await apiRequest<Notification[]>("/notifications?limit=20", { token });
@@ -98,9 +97,9 @@ export default function ProfilePage() {
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
     }
-  };
+  }, [token]);
 
-  const fetchUnreadCount = async () => {
+  const fetchUnreadCount = useCallback(async () => {
     if (!token) return;
     try {
       const data = await apiRequest<{ count: number }>("/notifications/unread-count", { token });
@@ -108,15 +107,15 @@ export default function ProfilePage() {
     } catch (error) {
       console.error("Failed to fetch unread count:", error);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     fetchUserProfile();
     fetchNotifications();
     fetchUnreadCount();
-  }, []);
+  }, [fetchNotifications, fetchUnreadCount, fetchUserProfile]);
 
-  const handleUpdateProfile = async (values: any) => {
+  const handleUpdateProfile = async (values: Record<string, unknown>) => {
     if (!token) return;
     setSavingProfile(true);
     try {
@@ -127,26 +126,26 @@ export default function ProfilePage() {
       });
       setUser(updatedUser);
       message.success("Cập nhật hồ sơ thành công");
-    } catch (error: any) {
-      message.error("Cập nhật hồ sơ thất bại: " + (error.message || "Lỗi không xác định"));
+    } catch (error: unknown) {
+      message.error("Cập nhật hồ sơ thất bại: " + (error instanceof Error ? error.message : "Lỗi không xác định"));
     } finally {
       setSavingProfile(false);
     }
   };
 
-  const handleChangePassword = async (values: any) => {
+  const handleChangePassword = async (values: Record<string, unknown>) => {
     if (!token) return;
     setSavingPassword(true);
     try {
       await apiRequest("/profile/change-password", {
         token,
         method: "POST",
-        body: JSON.stringify(values),
+        body: values,
       });
       message.success("Đổi mật khẩu thành công");
       passwordForm.resetFields();
-    } catch (error: any) {
-      message.error("Đổi mật khẩu thất bại: " + (error.message || "Lỗi không xác định"));
+    } catch (error: unknown) {
+      message.error("Đổi mật khẩu thất bại: " + (error instanceof Error ? error.message : "Lỗi không xác định"));
     } finally {
       setSavingPassword(false);
     }
@@ -162,7 +161,7 @@ export default function ProfilePage() {
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
       message.success("Đã đánh dấu tất cả là đã đọc");
-    } catch (error) {
+    } catch {
       message.error("Thao tác thất bại");
     }
   };

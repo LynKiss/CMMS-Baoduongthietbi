@@ -111,7 +111,7 @@ export function RepairLogTimeline({
                 <Typography.Text strong>{dayjs(log.loggedAt).format("DD/MM HH:mm")}</Typography.Text>
                 <br />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {dayjs(log.loggedAt).fromNow ? dayjs(log.loggedAt).format("dddd") : ""}
+                  {dayjs(log.loggedAt).format("dddd")}
                 </Typography.Text>
               </Tooltip>
             ),

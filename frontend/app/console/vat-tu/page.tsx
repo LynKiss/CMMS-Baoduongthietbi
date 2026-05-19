@@ -130,6 +130,7 @@ export default function VatTuPage() {
                   <Link href={`/console/vat-tu/${record.id}`}>Chi tiết</Link>
                 </Button>
                 <Button onClick={() => { setSelected(record); setEditOpen(true); }}>Sửa</Button>
+                <Button onClick={() => { setSelected(record); setReceiveOpen(true); }}>Nhập kho</Button>
               </Space>
             ),
           },
@@ -181,6 +182,30 @@ export default function VatTuPage() {
           <Form.Item name="reorderPoint" label="Điểm đặt hàng"><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="averageUnitCost" label="Giá trung bình"><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="location" label="Vị trí kho"><Input /></Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={isReceiveOpen}
+        title={`Nhập kho ${selectedPart?.partCode || ""}`}
+        onCancel={() => {
+          setReceiveOpen(false);
+          setSelected(null);
+          receiveForm.resetFields();
+        }}
+        onOk={() => void receiveStock()}
+        destroyOnHidden
+      >
+        <Form form={receiveForm} layout="vertical">
+          <Form.Item name="quantity" label="Số lượng nhập" rules={[{ required: true }]}>
+            <InputNumber min={1} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item name="unitCost" label="Đơn giá nhập" rules={[{ required: true }]}>
+            <InputNumber min={0} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item name="remarks" label="Ghi chú">
+            <Input.TextArea rows={3} />
+          </Form.Item>
         </Form>
       </Modal>
     </Card>

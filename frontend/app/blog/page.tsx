@@ -11,7 +11,7 @@ const posts = [
   },
   {
     title: "MTBF và MTTR có ý nghĩa gì với quản lý nhà máy",
-    excerpt: "Các chỉ số độ tin cậy chỉ thực sự có giá trị khi được gắn với work order, downtime và chu kỳ sửa chữa thực tế.",
+    excerpt: "Các chỉ số độ tin cậy chỉ thực sự có giá trị khi được gắn với lệnh công việc, thời gian dừng máy và chu kỳ sửa chữa thực tế.",
   },
 ];
 

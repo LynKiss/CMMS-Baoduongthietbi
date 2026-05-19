@@ -2,29 +2,19 @@
 
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  App,
-  Avatar,
-  Button,
-  Dropdown,
-  Layout,
-  Menu,
-  Space,
-  Spin,
-  Typography,
-} from "antd";
+import { App, Avatar, Button, Dropdown, Layout, Menu, Space, Spin, Typography } from "antd";
 import {
   BarChartOutlined,
   CalendarOutlined,
   DashboardOutlined,
+  FileTextOutlined,
   LogoutOutlined,
-  ToolOutlined,
   SettingOutlined,
+  ShoppingOutlined,
   TeamOutlined,
+  ToolOutlined,
   UserOutlined,
   WarningOutlined,
-  ShoppingOutlined,
-  FileTextOutlined,
 } from "@ant-design/icons";
 import { NotificationBell } from "./notification-bell";
 import { apiRequest } from "@/lib/api";
@@ -33,17 +23,24 @@ import { AuthUser } from "@/lib/auth/types";
 
 const { Header, Content, Sider } = Layout;
 
-const menuItems = [
-  { key: "/console", icon: <DashboardOutlined />, label: "Tổng quan" },
-  { key: "/console/tai-san", icon: <ToolOutlined />, label: "Tài sản" },
-  { key: "/console/su-co", icon: <WarningOutlined />, label: "Sự cố" },
-  { key: "/console/cong-viec", icon: <SettingOutlined />, label: "Lệnh công việc" },
-  { key: "/console/vat-tu", icon: <ToolOutlined />, label: "Vật tư" },
-  { key: "/console/nha-cung-cap", icon: <ShoppingOutlined />, label: "Nhà cung cấp" },
-  { key: "/console/hoa-don-nhap", icon: <FileTextOutlined />, label: "Hóa đơn nhập" },
-  { key: "/console/lich-bao-tri", icon: <CalendarOutlined />, label: "Lịch bảo trì" },
-  { key: "/console/bao-cao", icon: <BarChartOutlined />, label: "Báo cáo" },
-  { key: "/console/nguoi-dung", icon: <TeamOutlined />, label: "Người dùng" },
+type Role = AuthUser["role"];
+
+const menuItems: Array<{
+  key: string;
+  icon: ReactNode;
+  label: string;
+  roles: Role[];
+}> = [
+  { key: "/console", icon: <DashboardOutlined />, label: "Tổng quan", roles: ["ADMIN", "TECHNICIAN", "USER"] },
+  { key: "/console/tai-san", icon: <ToolOutlined />, label: "Tài sản", roles: ["ADMIN", "TECHNICIAN", "USER"] },
+  { key: "/console/su-co", icon: <WarningOutlined />, label: "Sự cố", roles: ["ADMIN", "TECHNICIAN", "USER"] },
+  { key: "/console/cong-viec", icon: <SettingOutlined />, label: "Lệnh công việc", roles: ["ADMIN", "TECHNICIAN", "USER"] },
+  { key: "/console/vat-tu", icon: <ToolOutlined />, label: "Vật tư", roles: ["ADMIN", "TECHNICIAN"] },
+  { key: "/console/nha-cung-cap", icon: <ShoppingOutlined />, label: "Nhà cung cấp", roles: ["ADMIN"] },
+  { key: "/console/hoa-don-nhap", icon: <FileTextOutlined />, label: "Hóa đơn nhập", roles: ["ADMIN"] },
+  { key: "/console/lich-bao-tri", icon: <CalendarOutlined />, label: "Lịch bảo trì", roles: ["ADMIN", "TECHNICIAN"] },
+  { key: "/console/bao-cao", icon: <BarChartOutlined />, label: "Báo cáo", roles: ["ADMIN"] },
+  { key: "/console/nguoi-dung", icon: <TeamOutlined />, label: "Người dùng", roles: ["ADMIN"] },
 ];
 
 export function ConsoleAppLayout({ children }: { children: ReactNode }) {
@@ -73,11 +70,16 @@ export function ConsoleAppLayout({ children }: { children: ReactNode }) {
       });
   }, [message, router]);
 
+  const visibleMenuItems = useMemo(
+    () => (user ? menuItems.filter((item) => item.roles.includes(user.role)) : []),
+    [user]
+  );
+
   const selectedKey = useMemo(() => {
-    const exact = menuItems.find((item) => pathname === item.key);
+    const exact = visibleMenuItems.find((item) => pathname === item.key);
     if (exact) return exact.key;
-    return menuItems.find((item) => pathname.startsWith(item.key))?.key ?? "/console";
-  }, [pathname]);
+    return visibleMenuItems.find((item) => pathname.startsWith(item.key))?.key ?? "/console";
+  }, [pathname, visibleMenuItems]);
 
   if (loading || !user) {
     return (
@@ -102,7 +104,7 @@ export function ConsoleAppLayout({ children }: { children: ReactNode }) {
         <Menu
           mode="inline"
           selectedKeys={[selectedKey]}
-          items={menuItems}
+          items={visibleMenuItems.map((item) => ({ key: item.key, icon: item.icon, label: item.label }))}
           onClick={({ key }) => router.push(key)}
           style={{ borderInlineEnd: 0, paddingTop: 12 }}
         />
@@ -118,40 +120,34 @@ export function ConsoleAppLayout({ children }: { children: ReactNode }) {
             borderBottom: "1px solid var(--color-border)",
           }}
         >
-          <div>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              Console CMMS
-            </Typography.Title>
-          </div>
+          <Typography.Title level={4} style={{ margin: 0 }}>
+            Console CMMS
+          </Typography.Title>
 
           <Space>
             <NotificationBell />
             <Dropdown
-            menu={{
-              items: [
-                {
-                  key: "profile",
-                  icon: <UserOutlined />,
-                  label: "Hồ sơ cá nhân",
-                  onClick: () => {
-                    router.push("/console/profile");
+              menu={{
+                items: [
+                  {
+                    key: "profile",
+                    icon: <UserOutlined />,
+                    label: "Hồ sơ cá nhân",
+                    onClick: () => router.push("/console/profile"),
                   },
-                },
-                {
-                  type: "divider",
-                },
-                {
-                  key: "logout",
-                  icon: <LogoutOutlined />,
-                  label: "Đăng xuất",
-                  onClick: () => {
-                    authStorage.clearToken();
-                    router.push("/login");
+                  { type: "divider" },
+                  {
+                    key: "logout",
+                    icon: <LogoutOutlined />,
+                    label: "Đăng xuất",
+                    onClick: () => {
+                      authStorage.clearToken();
+                      router.push("/login");
+                    },
                   },
-                },
-              ],
-            }}
-          >
+                ],
+              }}
+            >
               <Button type="text">
                 <Space>
                   <Avatar icon={<UserOutlined />} />

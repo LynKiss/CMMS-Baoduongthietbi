@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { Avatar, Button, Input, List, Popconfirm, Space, Tag, Typography, message } from "antd";
-import { UserOutlined, DeleteOutlined, ClockCircleOutlined, CloudOutlined, MessageOutlined } from "@ant-design/icons";
+import { UserOutlined, DeleteOutlined, ClockCircleOutlined, MessageOutlined } from "@ant-design/icons";
 import MDEditor from "@uiw/react-md-editor";
 import { apiRequest } from "@/lib/api";
 import { authStorage } from "@/lib/auth/storage";
@@ -77,7 +77,7 @@ export function TicketComments({ ticketId, currentUser }: TicketCommentsProps) {
   const [lastCount, setLastCount] = useState(0);
   const token = authStorage.getToken();
 
-  const fetchComments = async () => {
+  const fetchComments = useCallback(async () => {
     if (!token) return;
     try {
       const data = await apiRequest<{ rows: TicketComment[]; count: number }>(
@@ -88,16 +88,16 @@ export function TicketComments({ ticketId, currentUser }: TicketCommentsProps) {
       if (data.count !== lastCount) {
         setLastCount(data.count);
       }
-    } catch (error) {
-      console.error("Failed to fetch comments:", error);
+    } catch (fetchError) {
+      console.error("Failed to fetch comments:", fetchError);
     }
-  };
+  }, [lastCount, ticketId, token]);
 
   useEffect(() => {
     fetchComments();
     const interval = setInterval(fetchComments, 5000);
     return () => clearInterval(interval);
-  }, [ticketId, lastCount]);
+  }, [fetchComments]);
 
   const handlePostComment = async () => {
     if (!newComment.trim() || !token) return;
@@ -111,7 +111,7 @@ export function TicketComments({ ticketId, currentUser }: TicketCommentsProps) {
       setNewComment("");
       await fetchComments();
       message.success("Bình luận đã được đăng");
-    } catch (error) {
+    } catch {
       message.error("Không thể đăng bình luận");
     } finally {
       setSubmitting(false);
@@ -131,7 +131,7 @@ export function TicketComments({ ticketId, currentUser }: TicketCommentsProps) {
       setReplyingTo(null);
       await fetchComments();
       message.success("Phản hồi đã được đăng");
-    } catch (error) {
+    } catch {
       message.error("Không thể đăng phản hồi");
     } finally {
       setSubmitting(false);
@@ -147,7 +147,7 @@ export function TicketComments({ ticketId, currentUser }: TicketCommentsProps) {
       });
       await fetchComments();
       message.success("Bình luận đã được xóa");
-    } catch (error) {
+    } catch {
       message.error("Không thể xóa bình luận");
     }
   };
@@ -165,7 +165,7 @@ export function TicketComments({ ticketId, currentUser }: TicketCommentsProps) {
 
   const getRoleTag = (role: string) => {
     const roleConfig: Record<string, { color: string; label: string }> = {
-      ADMIN: { color: "red", label: "Admin" },
+      ADMIN: { color: "red", label: "Quản trị viên" },
       TECHNICIAN: { color: "blue", label: "Kỹ thuật viên" },
       USER: { color: "default", label: "Người dùng" },
     };

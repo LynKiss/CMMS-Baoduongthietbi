@@ -2,6 +2,7 @@ const { User } = require("../../models");
 const asyncHandler = require("../../utils/async-handler");
 const ApiError = require("../../utils/api-error");
 const { getPagination, toPageResponse } = require("../../utils/pagination");
+const { createAuditLog } = require("../../services/audit-log.service");
 
 const listUsers = asyncHandler(async (req, res) => {
   const { page, limit, offset } = getPagination(req.query);
@@ -28,6 +29,15 @@ const createUser = asyncHandler(async (req, res) => {
     phone,
   });
 
+  await createAuditLog({
+    actorId: req.user.id,
+    action: "USER_CREATED",
+    entityType: "User",
+    entityId: user.id,
+    afterData: await User.findByPk(user.id),
+    ipAddress: req.ip,
+  });
+
   res.status(201).json(user);
 });
 
@@ -38,6 +48,7 @@ const updateUser = asyncHandler(async (req, res) => {
   }
 
   const { name, email, password, role, phone, isActive } = req.body;
+  const beforeData = user.toJSON();
 
   if (name !== undefined) user.name = name;
   if (email !== undefined) user.email = email;
@@ -49,6 +60,15 @@ const updateUser = asyncHandler(async (req, res) => {
   await user.save();
 
   const updatedUser = await User.findByPk(user.id);
+  await createAuditLog({
+    actorId: req.user.id,
+    action: "USER_UPDATED",
+    entityType: "User",
+    entityId: user.id,
+    beforeData,
+    afterData: updatedUser,
+    ipAddress: req.ip,
+  });
   res.json(updatedUser);
 });
 
@@ -102,8 +122,21 @@ const deleteUser = asyncHandler(async (req, res) => {
   if (!user) {
     throw new ApiError(404, "User not found");
   }
+  if (user.id === req.user.id) {
+    throw new ApiError(400, "You cannot deactivate your own account");
+  }
 
-  await user.destroy();
+  const beforeData = user.toJSON();
+  await user.update({ isActive: false });
+  await createAuditLog({
+    actorId: req.user.id,
+    action: "USER_DEACTIVATED",
+    entityType: "User",
+    entityId: user.id,
+    beforeData,
+    afterData: user.toJSON(),
+    ipAddress: req.ip,
+  });
   res.status(204).send();
 });
 

@@ -2,7 +2,7 @@ import { PublicPageShell } from "@/components/public-page-shell";
 
 const supportChannels = [
   { title: "Hỗ trợ triển khai", detail: "Hỗ trợ cấu hình danh mục tài sản, mẫu PM và luồng nghiệp vụ bảo trì." },
-  { title: "Hỗ trợ vận hành", detail: "Hỗ trợ Admin, điều phối viên và kỹ thuật viên trong các tình huống sử dụng hằng ngày." },
+  { title: "Hỗ trợ vận hành", detail: "Hỗ trợ quản trị viên, điều phối viên và kỹ thuật viên trong các tình huống sử dụng hằng ngày." },
   { title: "Chuẩn hóa tri thức", detail: "Biến các vấn đề lặp lại thành tài liệu hướng dẫn, FAQ và quy trình chuẩn có thể tái sử dụng." },
 ];
 

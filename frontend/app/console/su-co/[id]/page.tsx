@@ -56,7 +56,7 @@ export default function ChiTietSuCoPage() {
       </Card>
 
       {ticket.workOrder ? (
-        <Card title="Nhật ký từ work order liên quan">
+        <Card title="Nhật ký từ lệnh công việc liên quan">
           <Table
             rowKey="id"
             pagination={false}

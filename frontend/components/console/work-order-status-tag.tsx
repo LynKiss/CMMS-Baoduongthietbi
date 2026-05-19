@@ -7,6 +7,7 @@ import {
   CloseCircleOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
+  SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import type { ReactNode } from "react";
 import { WorkOrderStatus } from "@/lib/cmms-types";
@@ -19,8 +20,11 @@ type StatusMeta = {
 
 const STATUS_META: Record<WorkOrderStatus, StatusMeta> = {
   OPEN: { label: "Đang mở", color: "blue", icon: <ClockCircleOutlined /> },
+  PLANNED: { label: "Đã lập kế hoạch", color: "cyan", icon: <ClockCircleOutlined /> },
+  SCHEDULED: { label: "Đã lên lịch", color: "purple", icon: <ClockCircleOutlined /> },
   IN_PROGRESS: { label: "Đang thực hiện", color: "gold", icon: <PlayCircleOutlined /> },
   COMPLETED: { label: "Hoàn thành", color: "green", icon: <CheckCircleOutlined /> },
+  VERIFIED: { label: "Đã nghiệm thu", color: "success", icon: <SafetyCertificateOutlined /> },
   CLOSED: { label: "Đã đóng", color: "default", icon: <PauseCircleOutlined /> },
   CANCELLED: { label: "Đã huỷ", color: "red", icon: <CloseCircleOutlined /> },
 };
@@ -43,14 +47,14 @@ export function WorkOrderTypeTag({ type }: { type: "PM" | "CM" | string }) {
   if (type === "PM") {
     return (
       <Tag color="geekblue" style={{ fontWeight: 600 }}>
-        PM · Bảo trì định kỳ
+        PM - Bảo trì định kỳ
       </Tag>
     );
   }
   if (type === "CM") {
     return (
       <Tag color="volcano" style={{ fontWeight: 600 }}>
-        CM · Sửa chữa khắc phục
+        CM - Sửa chữa khắc phục
       </Tag>
     );
   }

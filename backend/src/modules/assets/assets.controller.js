@@ -88,15 +88,25 @@ const deleteAsset = asyncHandler(async (req, res) => {
   if (!asset) throw new ApiError(404, "Asset not found");
 
   const beforeData = asset.toJSON();
-  await asset.destroy();
+  const [ticketCount, workOrderCount, scheduleCount] = await Promise.all([
+    Ticket.count({ where: { assetId: asset.id } }),
+    WorkOrder.count({ where: { assetId: asset.id } }),
+    Schedule.count({ where: { assetId: asset.id } }),
+  ]);
+  const hasHistory = ticketCount > 0 || workOrderCount > 0 || scheduleCount > 0;
+  if (hasHistory) {
+    await asset.update({ status: "INACTIVE" });
+  } else {
+    await asset.destroy();
+  }
 
   await createAuditLog({
     actorId: req.user.id,
-    action: "ASSET_DELETED",
+    action: hasHistory ? "ASSET_ARCHIVED" : "ASSET_DELETED",
     entityType: "Asset",
     entityId: req.params.id,
     beforeData,
-    afterData: null,
+    afterData: hasHistory ? asset.toJSON() : null,
     ipAddress: req.ip,
   });
 

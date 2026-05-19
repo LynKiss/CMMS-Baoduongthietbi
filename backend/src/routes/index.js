@@ -13,15 +13,21 @@ const notificationsController = require("../modules/notifications/notifications.
 const commentsController = require("../modules/comments/comments.controller");
 const suppliersController = require("../modules/suppliers/suppliers.controller");
 const purchaseInvoicesController = require("../modules/purchase-invoices/purchase-invoices.controller");
+const masterDataController = require("../modules/master-data/master-data.controller");
 const { authenticate, authorize } = require("../middlewares/auth");
+const { validateBody } = require("../middlewares/validate");
 const { USER_ROLES } = require("../constants/enums");
 
 const router = express.Router();
 
 router.get("/health", healthCheck);
 
-router.post("/auth/login", authController.login);
-router.post("/auth/register", authController.register);
+router.post("/auth/login", validateBody({ email: "string", password: "string" }), authController.login);
+router.post(
+  "/auth/register",
+  validateBody({ name: "string", email: "string", password: "string", phone: "optionalString" }),
+  authController.register
+);
 router.get("/auth/me", authenticate, authController.me);
 router.get("/users", authenticate, authorize(USER_ROLES.ADMIN), usersController.listUsers);
 router.post("/users", authenticate, authorize(USER_ROLES.ADMIN), usersController.createUser);
@@ -36,8 +42,20 @@ router.delete("/assets/:id", authenticate, authorize(USER_ROLES.ADMIN), assetsCo
 
 router.get("/tickets", authenticate, ticketsController.listTickets);
 router.get("/tickets/:id", authenticate, ticketsController.getTicketById);
-router.post("/tickets", authenticate, authorize(USER_ROLES.USER, USER_ROLES.ADMIN), ticketsController.createTicket);
-router.patch("/tickets/:id/assign", authenticate, authorize(USER_ROLES.ADMIN), ticketsController.assignTicket);
+router.post(
+  "/tickets",
+  authenticate,
+  authorize(USER_ROLES.USER, USER_ROLES.ADMIN),
+  validateBody({ assetId: "uuid", title: "string", description: "string", priority: "string" }),
+  ticketsController.createTicket
+);
+router.patch(
+  "/tickets/:id/assign",
+  authenticate,
+  authorize(USER_ROLES.ADMIN),
+  validateBody({ assignedTechnicianId: "uuid" }),
+  ticketsController.assignTicket
+);
 router.post(
   "/tickets/:id/work-order",
   authenticate,
@@ -64,6 +82,18 @@ router.post(
   authenticate,
   authorize(USER_ROLES.ADMIN, USER_ROLES.TECHNICIAN),
   workOrdersController.completeWorkOrder
+);
+router.post(
+  "/work-orders/:id/verify",
+  authenticate,
+  authorize(USER_ROLES.ADMIN),
+  workOrdersController.verifyWorkOrder
+);
+router.post(
+  "/work-orders/:id/close",
+  authenticate,
+  authorize(USER_ROLES.ADMIN),
+  workOrdersController.closeWorkOrder
 );
 router.post(
   "/work-orders/:id/cancel",
@@ -108,14 +138,32 @@ router.get("/parts/:id", authenticate, partsController.getPartById);
 router.post("/parts", authenticate, authorize(USER_ROLES.ADMIN), partsController.createPart);
 router.patch("/parts/:id", authenticate, authorize(USER_ROLES.ADMIN), partsController.updatePart);
 router.delete("/parts/:id", authenticate, authorize(USER_ROLES.ADMIN), partsController.deletePart);
-router.post("/parts/:id/receive", authenticate, authorize(USER_ROLES.ADMIN), partsController.receiveStock);
+router.post(
+  "/parts/:id/receive",
+  authenticate,
+  authorize(USER_ROLES.ADMIN),
+  validateBody({ quantity: "positiveNumber", unitCost: "nonNegativeNumber", remarks: "optionalString" }),
+  partsController.receiveStock
+);
 
 router.get("/attachments", authenticate, attachmentsController.listAttachments);
 router.post("/attachments", authenticate, attachmentsController.createAttachment);
 
 router.get("/schedules", authenticate, schedulesController.listSchedules);
 router.get("/schedules/:id", authenticate, schedulesController.getScheduleById);
-router.post("/schedules", authenticate, authorize(USER_ROLES.ADMIN), schedulesController.createSchedule);
+router.post(
+  "/schedules",
+  authenticate,
+  authorize(USER_ROLES.ADMIN),
+  validateBody({
+    assetId: "uuid",
+    title: "string",
+    scheduleType: "string",
+    frequencyValue: "positiveNumber",
+    frequencyUnit: "string",
+  }),
+  schedulesController.createSchedule
+);
 router.post(
   "/schedules/:id/generate-work-order",
   authenticate,
@@ -167,9 +215,24 @@ router.delete("/suppliers/:id", authenticate, authorize(USER_ROLES.ADMIN), suppl
 // Purchase Invoice routes
 router.get("/purchase-invoices", authenticate, purchaseInvoicesController.listPurchaseInvoices);
 router.get("/purchase-invoices/:id", authenticate, purchaseInvoicesController.getPurchaseInvoiceById);
-router.post("/purchase-invoices", authenticate, authorize(USER_ROLES.ADMIN), purchaseInvoicesController.createPurchaseInvoice);
+router.post(
+  "/purchase-invoices",
+  authenticate,
+  authorize(USER_ROLES.ADMIN),
+  validateBody({
+    supplierId: "uuid",
+    invoiceDate: "string",
+    invoiceNumber: "optionalString",
+    details: "array",
+  }),
+  purchaseInvoicesController.createPurchaseInvoice
+);
 router.patch("/purchase-invoices/:id", authenticate, authorize(USER_ROLES.ADMIN), purchaseInvoicesController.updatePurchaseInvoice);
 router.post("/purchase-invoices/:id/confirm", authenticate, authorize(USER_ROLES.ADMIN), purchaseInvoicesController.confirmPurchaseInvoice);
 router.delete("/purchase-invoices/:id", authenticate, authorize(USER_ROLES.ADMIN), purchaseInvoicesController.deletePurchaseInvoice);
+
+router.get("/master-data", authenticate, masterDataController.listMasterData);
+router.post("/master-data", authenticate, authorize(USER_ROLES.ADMIN), masterDataController.createMasterData);
+router.patch("/master-data/:id", authenticate, authorize(USER_ROLES.ADMIN), masterDataController.updateMasterData);
 
 module.exports = router;

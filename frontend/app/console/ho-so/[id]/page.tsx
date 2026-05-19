@@ -44,9 +44,6 @@ import {
 import { apiRequest } from "@/lib/api";
 import { authStorage } from "@/lib/auth/storage";
 import { TechnicianPerformance } from "@/lib/cmms-types";
-import { AuthUser } from "@/lib/auth/types";
-
-const COLORS = ["#1890ff", "#52c41a", "#faad14", "#f5222d", "#722ed1"];
 
 const statusColors: Record<string, string> = {
   OPEN: "#1890ff",
@@ -82,7 +79,6 @@ export default function TechnicianPerformancePage() {
   const router = useRouter();
   const technicianId = params.id as string;
   const [performance, setPerformance] = useState<TechnicianPerformance | null>(null);
-  const [technician, setTechnician] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -244,7 +240,7 @@ export default function TechnicianPerformancePage() {
                     paddingAngle={2}
                     dataKey="value"
                     nameKey="name"
-                    label={({ name, percent }) => `${((percent || 0) * 100).toFixed(0)}%`}
+                    label={({ percent }) => `${((percent || 0) * 100).toFixed(0)}%`}
                     labelLine={{ stroke: "#999" }}
                   >
                     {statusData.map((entry, index) => (
@@ -278,7 +274,7 @@ export default function TechnicianPerformancePage() {
                     paddingAngle={2}
                     dataKey="value"
                     nameKey="name"
-                    label={({ name, percent }) => `${((percent || 0) * 100).toFixed(0)}%`}
+                    label={({ percent }) => `${((percent || 0) * 100).toFixed(0)}%`}
                     labelLine={{ stroke: "#999" }}
                   >
                     {typeData.map((entry, index) => (

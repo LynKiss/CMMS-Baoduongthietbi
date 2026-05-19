@@ -1,5 +1,6 @@
 const asyncHandler = require("../../utils/async-handler");
 const ApiError = require("../../utils/api-error");
+const env = require("../../config/env");
 const authService = require("./auth.service");
 
 const login = asyncHandler(async (req, res) => {
@@ -13,6 +14,10 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const register = asyncHandler(async (req, res) => {
+  if (!env.security.allowPublicRegister) {
+    throw new ApiError(403, "Public registration is disabled");
+  }
+
   const { name, email, password, phone } = req.body;
   if (!name || !email || !password) {
     throw new ApiError(400, "Name, email and password are required");

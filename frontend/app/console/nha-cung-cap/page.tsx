@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { App, Button, Card, Form, Input, Modal, Space, Table, Tag } from "antd";
 import { apiRequest } from "@/lib/api";
@@ -11,7 +10,6 @@ import { ListFilterToolbar } from "@/components/list-filter-toolbar";
 import { DateRangeValue, matchesDateRange, matchesKeyword } from "@/lib/list-filters";
 
 export default function NhaCungCapPage() {
-    const router = useRouter();
     const { message } = App.useApp();
     const token = authStorage.getToken();
     const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
@@ -20,17 +18,19 @@ export default function NhaCungCapPage() {
     const [keyword, setKeyword] = useState("");
     const [statusFilter, setStatusFilter] = useState<string>();
     const [createdRange, setCreatedRange] = useState<DateRangeValue>(null);
+    const [updatedRange, setUpdatedRange] = useState<DateRangeValue>(null);
 
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         if (!token) return;
         const result = await apiRequest<PaginatedResponse<SupplierRecord>>("/suppliers?limit=100", { token });
         setSuppliers(result.data);
-    };
+    }, [token]);
 
     useEffect(() => {
         if (!token) return;
-        loadData();
-    }, [token]);
+        const timer = window.setTimeout(() => void loadData(), 0);
+        return () => window.clearTimeout(timer);
+    }, [loadData, token]);
 
     const filteredSuppliers = useMemo(
         () =>
@@ -49,10 +49,11 @@ export default function NhaCungCapPage() {
                 return (
                     (!keyword || matchesKeyword(searchable, keyword)) &&
                     (!statusFilter || normalizedStatus === statusFilter) &&
-                    matchesDateRange(supplier.createdAt, createdRange)
+                    matchesDateRange(supplier.createdAt, createdRange) &&
+                    matchesDateRange(supplier.updatedAt, updatedRange)
                 );
             }),
-        [suppliers, keyword, statusFilter, createdRange]
+        [suppliers, keyword, statusFilter, createdRange, updatedRange]
     );
 
     const createSupplier = async () => {
@@ -88,6 +89,8 @@ export default function NhaCungCapPage() {
                 ]}
                 createdRange={createdRange}
                 onCreatedRangeChange={setCreatedRange}
+                updatedRange={updatedRange}
+                onUpdatedRangeChange={setUpdatedRange}
                 searchPlaceholder="Tìm theo mã, tên, người liên hệ, email, điện thoại, thành phố"
             />
 

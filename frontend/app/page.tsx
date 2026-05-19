@@ -17,7 +17,7 @@ export default function Home() {
     {
       title: "Kiểm soát sự cố CM",
       description:
-        "Chuyển ticket sự cố thành work order khắc phục với kiểm soát SLA, người phụ trách rõ ràng và kết quả có thể truy vết.",
+        "Chuyển phiếu sự cố thành lệnh khắc phục với kiểm soát SLA, người phụ trách rõ ràng và kết quả có thể truy vết.",
     },
   ];
 
@@ -161,7 +161,7 @@ function LandingHero() {
                 {[
                   "Tài sản và bảo hành",
                   "Lịch bảo trì định kỳ",
-                  "Ticket sự cố và work order khắc phục",
+                  "Phiếu sự cố và lệnh khắc phục",
                   "Nhật ký sửa chữa và đính kèm",
                   "Vật tư thay thế và giao dịch kho",
                   "Báo cáo downtime, chi phí và độ tin cậy",

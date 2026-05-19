@@ -2,11 +2,23 @@ const { Op, fn, col, literal } = require("sequelize");
 const { Asset, Ticket, WorkOrder } = require("../../models");
 const asyncHandler = require("../../utils/async-handler");
 
+const buildReportWhere = (query = {}) => {
+  const where = {};
+  const createdAt = {};
+  if (query.from) createdAt[Op.gte] = new Date(`${query.from}T00:00:00`);
+  if (query.to) createdAt[Op.lte] = new Date(`${query.to}T23:59:59`);
+  if (Object.keys(createdAt).length) where.createdAt = createdAt;
+  if (query.assetId) where.assetId = query.assetId;
+  if (query.technicianId) where.technicianId = query.technicianId;
+  return where;
+};
+
 const getOperationalSummary = asyncHandler(async (req, res) => {
+  const workOrderWhere = buildReportWhere(req.query);
   const [assetCount, openTickets, workOrders] = await Promise.all([
     Asset.count(),
     Ticket.count({ where: { status: { [Op.in]: ["OPEN", "ASSIGNED", "IN_PROGRESS"] } } }),
-    WorkOrder.findAll(),
+    WorkOrder.findAll({ where: workOrderWhere }),
   ]);
 
   const totalDowntimeMinutes = workOrders.reduce(
@@ -14,9 +26,12 @@ const getOperationalSummary = asyncHandler(async (req, res) => {
     0
   );
   const totalRepairCost = workOrders.reduce((sum, item) => sum + Number(item.totalCost || 0), 0);
-  const completedCmOrders = workOrders.filter((item) => item.type === "CM" && item.completedAt);
+  const completedCmOrders = workOrders.filter(
+    (item) => item.type === "CM" && ["COMPLETED", "VERIFIED", "CLOSED"].includes(item.status)
+  );
 
-  const mttr = completedCmOrders.length > 0 ? totalDowntimeMinutes / completedCmOrders.length : 0;
+  const cmDowntimeMinutes = completedCmOrders.reduce((sum, item) => sum + Number(item.downtimeMinutes || 0), 0);
+  const mttr = completedCmOrders.length > 0 ? cmDowntimeMinutes / completedCmOrders.length : 0;
   const failureEvents = completedCmOrders.length;
   const totalRuntimeHours = (await Asset.sum("runHours")) || 0;
   const mtbf = failureEvents > 0 ? totalRuntimeHours / failureEvents : 0;
@@ -80,7 +95,7 @@ const getTechnicianPerformance = asyncHandler(async (req, res) => {
     : 0;
 
   // Calculate on-time rate (assuming 48 hours = 2880 minutes as SLA)
-  const slaMinutes = 2880;
+  const slaMinutes = req.query.slaMinutes ? Number(req.query.slaMinutes) : 2880;
   const onTimeCount = completionTimes.filter(t => t <= slaMinutes).length;
   const onTimeRate = completionTimes.length > 0 ? (onTimeCount / completionTimes.length) * 100 : 0;
 
@@ -175,13 +190,16 @@ const getTechnicianPerformance = asyncHandler(async (req, res) => {
 const getDashboardMetrics = asyncHandler(async (req, res) => {
   const now = new Date();
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const workOrderWhere = {
+    createdAt: { [Op.gte]: sixMonthsAgo },
+    ...buildReportWhere(req.query),
+  };
+  if (!workOrderWhere.createdAt) workOrderWhere.createdAt = { [Op.gte]: sixMonthsAgo };
 
   // Get all work orders with asset info
   const workOrders = await WorkOrder.findAll({
     include: [{ model: Asset, as: "asset", attributes: ["id", "name", "assetCode"] }],
-    where: {
-      createdAt: { [Op.gte]: sixMonthsAgo }
-    },
+    where: workOrderWhere,
     order: [["createdAt", "ASC"]]
   });
 
@@ -260,8 +278,9 @@ const getDashboardMetrics = asyncHandler(async (req, res) => {
   const totalDowntimeMinutes = workOrders.reduce(
     (sum, wo) => sum + Number(wo.downtimeMinutes || 0), 0
   );
-  const completedCmOrders = workOrders.filter(wo => wo.type === "CM" && (wo.status === "COMPLETED" || wo.status === "CLOSED"));
-  const mttr = completedCmOrders.length > 0 ? totalDowntimeMinutes / completedCmOrders.length : 0;
+  const completedCmOrders = workOrders.filter(wo => wo.type === "CM" && ["COMPLETED", "VERIFIED", "CLOSED"].includes(wo.status));
+  const cmDowntimeMinutes = completedCmOrders.reduce((sum, wo) => sum + Number(wo.downtimeMinutes || 0), 0);
+  const mttr = completedCmOrders.length > 0 ? cmDowntimeMinutes / completedCmOrders.length : 0;
   const totalRuntimeHours = (await Asset.sum("runHours")) || 0;
   const mtbf = completedCmOrders.length > 0 ? totalRuntimeHours / completedCmOrders.length : 0;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { App, Button, Card, Form, Input, Typography } from "antd";
@@ -13,6 +13,8 @@ type AuthMode = "login" | "register";
 type AuthFormProps = {
   mode: AuthMode;
 };
+
+const publicRegisterEnabled = process.env.NEXT_PUBLIC_ALLOW_PUBLIC_REGISTER === "true";
 
 export function AuthForm({ mode }: AuthFormProps) {
   const { message } = App.useApp();
@@ -28,37 +30,45 @@ export function AuthForm({ mode }: AuthFormProps) {
 
   const isRegister = mode === "register";
 
+  useEffect(() => {
+    if (isRegister && !publicRegisterEnabled) {
+      router.replace("/login");
+    }
+  }, [isRegister, router]);
+
   const handleSubmit = async () => {
+    if (isRegister && !publicRegisterEnabled) {
+      setError("Đăng ký công khai đã bị tắt. Vui lòng liên hệ quản trị viên.");
+      return;
+    }
+
     setLoading(true);
     setError("");
 
     try {
       const payload = isRegister
         ? {
-          name: form.name.trim(),
-          email: form.email.trim(),
-          password: form.password,
-          phone: form.phone.trim() || null,
-        }
+            name: form.name.trim(),
+            email: form.email.trim(),
+            password: form.password,
+            phone: form.phone.trim() || null,
+          }
         : {
-          email: form.email.trim(),
-          password: form.password,
-        };
+            email: form.email.trim(),
+            password: form.password,
+          };
 
-      const result = await apiRequest<AuthResponse>(
-        isRegister ? "/auth/register" : "/auth/login",
-        {
-          method: "POST",
-          body: payload,
-        }
-      );
+      const result = await apiRequest<AuthResponse>(isRegister ? "/auth/register" : "/auth/login", {
+        method: "POST",
+        body: payload,
+      });
 
       authStorage.setToken(result.token);
       message.success(isRegister ? "Đăng ký thành công" : "Đăng nhập thành công");
       router.push("/console");
       router.refresh();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Authentication failed");
+      setError(requestError instanceof Error ? requestError.message : "Xác thực thất bại");
     } finally {
       setLoading(false);
     }
@@ -79,15 +89,13 @@ export function AuthForm({ mode }: AuthFormProps) {
           </Typography.Paragraph>
           <ul style={{ paddingInlineStart: 18, color: "var(--color-text-muted)" }}>
             <li>Kết nối trực tiếp tới backend CMMS</li>
-            <li>Quản trị theo vai trò Admin, Kỹ thuật viên, Người dùng</li>
+            <li>Quản trị theo vai trò Quản trị viên, Kỹ thuật viên, Người dùng</li>
             <li>Giao diện vận hành riêng biệt với landing page</li>
           </ul>
         </Card>
 
         <Card style={{ borderRadius: 24 }}>
-          <Typography.Title level={3}>
-            {isRegister ? "Tạo tài khoản mới" : "Đăng nhập"}
-          </Typography.Title>
+          <Typography.Title level={3}>{isRegister ? "Tạo tài khoản mới" : "Đăng nhập"}</Typography.Title>
           <Form layout="vertical">
             {isRegister ? (
               <Form.Item label="Họ và tên" required>
@@ -125,9 +133,7 @@ export function AuthForm({ mode }: AuthFormProps) {
               />
             </Form.Item>
 
-            {error ? (
-              <Typography.Paragraph type="danger">{error}</Typography.Paragraph>
-            ) : null}
+            {error ? <Typography.Paragraph type="danger">{error}</Typography.Paragraph> : null}
 
             <Button type="primary" loading={loading} block size="large" onClick={() => void handleSubmit()}>
               {isRegister ? "Đăng ký" : "Đăng nhập"}
@@ -135,10 +141,12 @@ export function AuthForm({ mode }: AuthFormProps) {
           </Form>
 
           <Typography.Paragraph style={{ marginTop: 16, marginBottom: 0 }}>
-            {isRegister ? "Đã có tài khoản?" : "Chưa có tài khoản?"}{" "}
-            <Link href={isRegister ? "/login" : "/register"}>
-              {isRegister ? "Đăng nhập ngay" : "Đăng ký ngay"}
-            </Link>
+            {isRegister ? "Đã có tài khoản?" : publicRegisterEnabled ? "Chưa có tài khoản?" : "Chưa có tài khoản? Liên hệ quản trị viên."}{" "}
+            {isRegister ? (
+              <Link href="/login">Đăng nhập ngay</Link>
+            ) : publicRegisterEnabled ? (
+              <Link href="/register">Đăng ký ngay</Link>
+            ) : null}
           </Typography.Paragraph>
         </Card>
       </div>

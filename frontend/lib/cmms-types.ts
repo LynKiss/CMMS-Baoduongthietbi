@@ -59,7 +59,15 @@ export type TicketRecord = {
   workOrder?: WorkOrderRecord | null;
 };
 
-export type WorkOrderStatus = "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CLOSED" | "CANCELLED";
+export type WorkOrderStatus =
+  | "OPEN"
+  | "PLANNED"
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "VERIFIED"
+  | "CLOSED"
+  | "CANCELLED";
 
 export type WorkOrderLogRecord = {
   id: string;
@@ -100,6 +108,16 @@ export type WorkOrderRecord = {
   totalCost: string;
   startedAt?: string | null;
   completedAt?: string | null;
+  verifiedAt?: string | null;
+  closedAt?: string | null;
+  dueDate?: string | null;
+  dueRunHours?: number | null;
+  failureMode?: string | null;
+  causeCode?: string | null;
+  remedyCode?: string | null;
+  downtimeCategory?: string | null;
+  severity?: string | null;
+  safetyImpact?: boolean;
   createdAt?: string;
   updatedAt?: string;
   asset?: AssetRecord;
@@ -195,8 +213,11 @@ export type DashboardMetrics = {
   };
   workOrdersByStatus: {
     OPEN: number;
+    PLANNED?: number;
+    SCHEDULED?: number;
     IN_PROGRESS: number;
     COMPLETED: number;
+    VERIFIED?: number;
     CLOSED: number;
     CANCELLED: number;
   };
@@ -248,8 +269,11 @@ export type TechnicianPerformance = {
   };
   woByStatus: {
     OPEN: number;
+    PLANNED?: number;
+    SCHEDULED?: number;
     IN_PROGRESS: number;
     COMPLETED: number;
+    VERIFIED?: number;
     CLOSED: number;
     CANCELLED: number;
   };

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Dropdown, List, Popover, Space, Tabs, Typography } from "antd";
-import { BellOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined } from "@ant-design/icons";
+import { Badge, Button, List, Popover, Space, Tabs, Typography } from "antd";
+import { BellOutlined, CheckCircleOutlined, ClockCircleOutlined } from "@ant-design/icons";
 import { apiRequest } from "@/lib/api";
 import { authStorage } from "@/lib/auth/storage";
 
@@ -31,25 +31,21 @@ export function NotificationBell() {
   const router = useRouter();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
 
   const token = authStorage.getToken();
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
     try {
       const data = await apiRequest<Notification[]>("/notifications?limit=10", { token });
       setNotifications(data);
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [token]);
 
-  const fetchUnreadCount = async () => {
+  const fetchUnreadCount = useCallback(async () => {
     if (!token) return;
     try {
       const data = await apiRequest<{ count: number }>("/notifications/unread-count", { token });
@@ -57,14 +53,17 @@ export function NotificationBell() {
     } catch (error) {
       console.error("Failed to fetch unread count:", error);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
-    if (open) {
-      fetchNotifications();
-    }
-    fetchUnreadCount();
-  }, [open]);
+    const timer = window.setTimeout(() => {
+      if (open) {
+        void fetchNotifications();
+      }
+      void fetchUnreadCount();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchNotifications, fetchUnreadCount, open]);
 
   const handleMarkAsRead = async (notificationId: string) => {
     if (!token) return;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   App,
@@ -64,8 +63,11 @@ type ViewMode = "table" | "kanban";
 
 const KANBAN_COLUMNS: { key: WorkOrderStatus; title: string; color: string }[] = [
   { key: "OPEN", title: "Đang mở", color: "#1677ff" },
+  { key: "PLANNED", title: "Đã lập kế hoạch", color: "#13c2c2" },
+  { key: "SCHEDULED", title: "Đã lên lịch", color: "#722ed1" },
   { key: "IN_PROGRESS", title: "Đang thực hiện", color: "#faad14" },
   { key: "COMPLETED", title: "Hoàn thành", color: "#52c41a" },
+  { key: "VERIFIED", title: "Đã nghiệm thu", color: "#08979c" },
   { key: "CLOSED", title: "Đã đóng", color: "#8c8c8c" },
   { key: "CANCELLED", title: "Đã huỷ", color: "#ff4d4f" },
 ];
@@ -173,7 +175,7 @@ export default function CongViecPage() {
   const kpi = useMemo(() => {
     const open = workOrders.filter((wo) => wo.status === "OPEN").length;
     const inProgress = workOrders.filter((wo) => wo.status === "IN_PROGRESS").length;
-    const completed = workOrders.filter((wo) => wo.status === "COMPLETED").length;
+    const completed = workOrders.filter((wo) => wo.status === "COMPLETED" || wo.status === "VERIFIED" || wo.status === "CLOSED").length;
     const cancelled = workOrders.filter((wo) => wo.status === "CANCELLED").length;
     const totalDowntime = workOrders.reduce((sum, wo) => sum + (wo.downtimeMinutes || 0), 0);
     const totalCost = workOrders.reduce((sum, wo) => sum + Number(wo.totalCost || 0), 0);
@@ -183,10 +185,10 @@ export default function CongViecPage() {
     return { open, inProgress, completed, cancelled, totalDowntime, totalCost, completionRate };
   }, [workOrders]);
 
-  const handleOpenDrawer = (record: WorkOrderRecord) => {
+  const handleOpenDrawer = useCallback((record: WorkOrderRecord) => {
     setSelectedDetail(record);
     void loadDetail(record.id);
-  };
+  }, [loadDetail]);
 
   const handleCloseDrawer = () => {
     setSelectedDetail(null);
@@ -225,8 +227,29 @@ export default function CongViecPage() {
     completeForm.setFieldsValue({
       laborCost: Number(selectedDetail.laborCost || 0),
       resolutionSummary: selectedDetail.resolutionSummary || "",
+      failureMode: selectedDetail.failureMode || "",
+      causeCode: selectedDetail.causeCode || "",
+      remedyCode: selectedDetail.remedyCode || "",
+      downtimeCategory: selectedDetail.downtimeCategory || "",
+      severity: selectedDetail.severity || undefined,
     });
     setCompleteOpen(true);
+  };
+
+  const handleVerify = async () => {
+    if (!token || !selectedDetail) return;
+    await apiRequest(`/work-orders/${selectedDetail.id}/verify`, { method: "POST", token, body: {} });
+    message.success("Đã nghiệm thu lệnh công việc");
+    await loadDetail(selectedDetail.id);
+    await loadList();
+  };
+
+  const handleCloseWorkOrder = async () => {
+    if (!token || !selectedDetail) return;
+    await apiRequest(`/work-orders/${selectedDetail.id}/close`, { method: "POST", token, body: {} });
+    message.success("Đã đóng lệnh công việc");
+    await loadDetail(selectedDetail.id);
+    await loadList();
   };
 
   const submitComplete = async () => {
@@ -244,7 +267,7 @@ export default function CongViecPage() {
     await loadList();
   };
 
-  const openUpdate = (record: WorkOrderRecord) => {
+  const openUpdate = useCallback((record: WorkOrderRecord) => {
     setSelectedDetail(record);
     void loadDetail(record.id);
     updateForm.setFieldsValue({
@@ -252,9 +275,14 @@ export default function CongViecPage() {
       laborCost: Number(record.laborCost || 0),
       downtimeMinutes: record.downtimeMinutes,
       resolutionSummary: record.resolutionSummary || "",
+      failureMode: record.failureMode || "",
+      causeCode: record.causeCode || "",
+      remedyCode: record.remedyCode || "",
+      downtimeCategory: record.downtimeCategory || "",
+      severity: record.severity || undefined,
     });
     setUpdateOpen(true);
-  };
+  }, [loadDetail, updateForm]);
 
   const submitUpdate = async () => {
     if (!token || !selectedDetail) return;
@@ -372,15 +400,18 @@ export default function CongViecPage() {
         render: (_: unknown, record: WorkOrderRecord) => {
           const map: Record<WorkOrderStatus, number> = {
             OPEN: 10,
+            PLANNED: 25,
+            SCHEDULED: 35,
             IN_PROGRESS: 60,
             COMPLETED: 100,
+            VERIFIED: 100,
             CLOSED: 100,
             CANCELLED: 100,
           };
           const status =
             record.status === "CANCELLED"
               ? "exception"
-              : record.status === "COMPLETED" || record.status === "CLOSED"
+              : record.status === "COMPLETED" || record.status === "VERIFIED" || record.status === "CLOSED"
                 ? "success"
                 : record.status === "IN_PROGRESS"
                   ? "active"
@@ -669,6 +700,8 @@ export default function CongViecPage() {
           });
         }}
         onComplete={openComplete}
+        onVerify={handleVerify}
+        onCloseWorkOrder={handleCloseWorkOrder}
         onCancel={handleConfirmCancel}
         onUpdateLog={submitUpdateLog}
         onDeleteLog={submitDeleteLog}
@@ -763,6 +796,36 @@ export default function CongViecPage() {
           >
             <Input.TextArea rows={4} showCount maxLength={1000} />
           </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="failureMode" label="Failure mode">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="causeCode" label="Cause code">
+                <Input />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="remedyCode" label="Remedy code">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="downtimeCategory" label="Downtime category">
+                <Input />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="severity" label="Severity">
+            <Select
+              allowClear
+              options={["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((value) => ({ value, label: value }))}
+            />
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -797,6 +860,33 @@ export default function CongViecPage() {
           <Form.Item name="resolutionSummary" label="Ghi chú / Kết luận">
             <Input.TextArea rows={3} />
           </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="failureMode" label="Failure mode">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="causeCode" label="Cause code">
+                <Input />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="remedyCode" label="Remedy code">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="severity" label="Severity">
+                <Select
+                  allowClear
+                  options={["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((value) => ({ value, label: value }))}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
         </Form>
       </Modal>
 

@@ -46,16 +46,22 @@ import { RepairLogTimeline } from "./repair-log-timeline";
 
 const STATUS_PROGRESS: Record<WorkOrderStatus, number> = {
   OPEN: 10,
+  PLANNED: 25,
+  SCHEDULED: 35,
   IN_PROGRESS: 60,
   COMPLETED: 100,
+  VERIFIED: 100,
   CLOSED: 100,
   CANCELLED: 100,
 };
 
 const STATUS_PROGRESS_STATUS: Record<WorkOrderStatus, "normal" | "active" | "success" | "exception"> = {
   OPEN: "normal",
+  PLANNED: "normal",
+  SCHEDULED: "normal",
   IN_PROGRESS: "active",
   COMPLETED: "success",
+  VERIFIED: "success",
   CLOSED: "success",
   CANCELLED: "exception",
 };
@@ -136,6 +142,8 @@ type WorkOrderDetailDrawerProps = {
   onIssueParts?: () => void;
   onStart?: () => void;
   onComplete?: () => void;
+  onVerify?: () => void;
+  onCloseWorkOrder?: () => void;
   onCancel?: () => void;
   onUpdateLog?: (logId: string, payload: { description: string; beforeImageUrl?: string; afterImageUrl?: string }) => Promise<void>;
   onDeleteLog?: (logId: string) => Promise<void>;
@@ -152,6 +160,8 @@ export function WorkOrderDetailDrawer({
   onIssueParts,
   onStart,
   onComplete,
+  onVerify,
+  onCloseWorkOrder,
   onCancel,
   onUpdateLog,
   onDeleteLog,
@@ -168,9 +178,11 @@ export function WorkOrderDetailDrawer({
   }
 
   const status = workOrder.status;
-  const canStart = status === "OPEN";
-  const canComplete = status === "OPEN" || status === "IN_PROGRESS";
-  const canCancelWO = status !== "COMPLETED" && status !== "CLOSED" && status !== "CANCELLED";
+  const canStart = status === "OPEN" || status === "PLANNED" || status === "SCHEDULED";
+  const canComplete = status === "IN_PROGRESS";
+  const canVerify = currentUserRole === "ADMIN" && status === "COMPLETED";
+  const canClose = currentUserRole === "ADMIN" && status === "VERIFIED";
+  const canCancelWO = !["COMPLETED", "VERIFIED", "CLOSED", "CANCELLED"].includes(status);
 
   return (
     <Drawer
@@ -204,6 +216,16 @@ export function WorkOrderDetailDrawer({
           {canComplete && onComplete ? (
             <Button type="primary" icon={<ClockCircleOutlined />} onClick={onComplete}>
               Hoàn thành
+            </Button>
+          ) : null}
+          {canVerify && onVerify ? (
+            <Button type="primary" onClick={onVerify}>
+              Nghiệm thu
+            </Button>
+          ) : null}
+          {canClose && onCloseWorkOrder ? (
+            <Button type="primary" onClick={onCloseWorkOrder}>
+              Đóng lệnh
             </Button>
           ) : null}
           {canCancelWO && onCancel ? (
@@ -491,11 +513,10 @@ export function WorkOrderDetailDrawer({
                   )}
                 />
 
-                <Divider orientation="left" style={{ marginTop: 32 }}>
+                <Divider style={{ marginTop: 32 }}>
                   Giao dịch kho liên quan
                 </Divider>
                 <Timeline
-                  mode="left"
                   items={(workOrder.inventoryTransactions || []).map((tx) => ({
                     key: tx.id,
                     color: tx.type === "RECEIPT" ? "green" : "red",

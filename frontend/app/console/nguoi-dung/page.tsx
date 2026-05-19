@@ -171,7 +171,7 @@ export default function NguoiDungPage() {
           </Form.Item>
           <Form.Item name="role" label="Vai trò" rules={[{ required: true }]}>
             <SearchSelect options={[
-              { value: "ADMIN", label: "Admin" },
+              { value: "ADMIN", label: "Quản trị viên" },
               { value: "TECHNICIAN", label: "Kỹ thuật viên" },
               { value: "USER", label: "Người dùng" },
             ]} />

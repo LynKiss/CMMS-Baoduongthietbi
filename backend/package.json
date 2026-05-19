@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "check": "node --check src/server.js"
+    "check": "node --check src/server.js",
+    "test": "node --test",
+    "seed:demo": "node src/seeders/demo-seed.js",
+    "seed:check": "node src/seeders/demo-check.js",
+    "smoke:api": "node src/scripts/api-smoke.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

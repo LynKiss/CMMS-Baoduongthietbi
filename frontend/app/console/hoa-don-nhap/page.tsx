@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { App, Button, Card, Form, Input, Modal, Space, Table, Select, DatePicker, InputNumber, Tag } from "antd";
-import dayjs from "dayjs";
 import { apiRequest } from "@/lib/api";
 import { authStorage } from "@/lib/auth/storage";
 import { PaginatedResponse, PurchaseInvoiceRecord, SupplierRecord, PartRecord } from "@/lib/cmms-types";
@@ -13,7 +11,6 @@ import { DeleteOutlined } from "@ant-design/icons";
 import { DateRangeValue, matchesDateRange, matchesKeyword } from "@/lib/list-filters";
 
 export default function HoaDonNhapPage() {
-    const router = useRouter();
     const { message } = App.useApp();
     const token = authStorage.getToken();
     const [invoices, setInvoices] = useState<PurchaseInvoiceRecord[]>([]);
@@ -25,10 +22,10 @@ export default function HoaDonNhapPage() {
     const [keyword, setKeyword] = useState("");
     const [statusFilter, setStatusFilter] = useState<string>();
     const [createdRange, setCreatedRange] = useState<DateRangeValue>(null);
+    const [updatedRange, setUpdatedRange] = useState<DateRangeValue>(null);
     const [details, setDetails] = useState<Array<{ partId: string; quantity: number; unitPrice: number }>>([]);
-    const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
 
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         if (!token) return;
         const [invoicesRes, suppliersRes, partsRes] = await Promise.all([
             apiRequest<PaginatedResponse<PurchaseInvoiceRecord>>("/purchase-invoices?limit=100", { token }),
@@ -38,16 +35,15 @@ export default function HoaDonNhapPage() {
         setInvoices(invoicesRes.data);
         setSuppliers(suppliersRes.data);
         setParts(partsRes.data);
-    };
+    }, [token]);
 
     useEffect(() => {
         if (!token) return;
-        loadData();
-    }, [token]);
+        const timer = window.setTimeout(() => void loadData(), 0);
+        return () => window.clearTimeout(timer);
+    }, [loadData, token]);
 
     const handleSupplierChange = (supplierId: string) => {
-        setSelectedSupplierId(supplierId);
-        // Filter parts by supplier
         const supplierParts = parts.filter((p) => p.supplierId === supplierId);
         setFilteredParts(supplierParts);
     };
@@ -59,10 +55,11 @@ export default function HoaDonNhapPage() {
                 return (
                     (!keyword || matchesKeyword(searchable, keyword)) &&
                     (!statusFilter || invoice.status === statusFilter) &&
-                    matchesDateRange(invoice.createdAt, createdRange)
+                    matchesDateRange(invoice.createdAt, createdRange) &&
+                    matchesDateRange(invoice.updatedAt, updatedRange)
                 );
             }),
-        [invoices, keyword, statusFilter, createdRange]
+        [invoices, keyword, statusFilter, createdRange, updatedRange]
     );
 
     const createInvoice = async () => {
@@ -82,7 +79,6 @@ export default function HoaDonNhapPage() {
         setCreateOpen(false);
         createForm.resetFields();
         setDetails([]);
-        setSelectedSupplierId(null);
         setFilteredParts([]);
         await loadData();
     };
@@ -126,6 +122,8 @@ export default function HoaDonNhapPage() {
                 ]}
                 createdRange={createdRange}
                 onCreatedRangeChange={setCreatedRange}
+                updatedRange={updatedRange}
+                onUpdatedRangeChange={setUpdatedRange}
                 searchPlaceholder="Tìm theo số hóa đơn, tên nhà cung cấp"
             />
 
@@ -196,7 +194,6 @@ export default function HoaDonNhapPage() {
                     setCreateOpen(false);
                     createForm.resetFields();
                     setDetails([]);
-                    setSelectedSupplierId(null);
                     setFilteredParts([]);
                 }}
                 width={900}

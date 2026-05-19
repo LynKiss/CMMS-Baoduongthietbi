@@ -18,6 +18,7 @@ const Comment = require("./comment.model")(sequelize);
 const Supplier = require("./supplier.model")(sequelize);
 const PurchaseInvoice = require("./purchase-invoice.model")(sequelize);
 const PurchaseInvoiceDetail = require("./purchase-invoice-detail.model")(sequelize);
+const MasterData = require("./master-data.model")(sequelize);
 
 Asset.hasMany(Warranty, { foreignKey: "assetId", as: "warranties" });
 Warranty.belongsTo(Asset, { foreignKey: "assetId", as: "asset" });
@@ -118,4 +119,5 @@ module.exports = {
   Supplier,
   PurchaseInvoice,
   PurchaseInvoiceDetail,
+  MasterData,
 };

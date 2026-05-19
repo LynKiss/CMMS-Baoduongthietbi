@@ -14,13 +14,13 @@ const bootstrapData = async () => {
   });
 
   await ChecklistTemplate.findOrCreate({
-    where: { name: "Default PM Checklist" },
+    where: { name: "Danh sách kiểm tra bảo trì mặc định" },
     defaults: {
-      description: "Basic preventive maintenance template",
+      description: "Mẫu checklist bảo trì định kỳ cơ bản",
       items: [
-        { key: "visual_inspection", label: "Visual inspection", required: true },
-        { key: "lubrication", label: "Lubrication check", required: true },
-        { key: "safety_check", label: "Safety device inspection", required: true },
+        { key: "visual_inspection", label: "Kiểm tra ngoại quan", required: true },
+        { key: "lubrication", label: "Kiểm tra bôi trơn", required: true },
+        { key: "safety_check", label: "Kiểm tra thiết bị an toàn", required: true },
       ],
     },
   });

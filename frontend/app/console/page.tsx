@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, Col, Row, Spin, Statistic, Table, Tag, Typography, Progress, Avatar } from "antd";
+import { Avatar, Card, Col, Row, Spin, Statistic, Table, Tag, Typography } from "antd";
 import {
   LineChart,
   Line,
@@ -14,14 +14,11 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts";
 import {
   ToolOutlined,
-  WarningOutlined,
   ClockCircleOutlined,
-  DollarCircleOutlined,
   CheckCircleOutlined,
   LineChartOutlined,
 } from "@ant-design/icons";

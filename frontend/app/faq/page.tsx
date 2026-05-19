@@ -3,15 +3,15 @@ import { PublicPageShell } from "@/components/public-page-shell";
 const faqs = [
   {
     question: "Ai sử dụng console?",
-    answer: "Admin quản lý cấu hình và giám sát tổng thể, kỹ thuật viên xử lý work order, còn người dùng báo sự cố và theo dõi trạng thái.",
+    answer: "Quản trị viên quản lý cấu hình và giám sát tổng thể, kỹ thuật viên xử lý lệnh công việc, còn người dùng báo sự cố và theo dõi trạng thái.",
   },
   {
     question: "Hệ thống có tách riêng bảo trì định kỳ và bảo trì khắc phục không?",
-    answer: "Có. Lịch PM sinh ra work order định kỳ, còn ticket sự cố có thể chuyển thành work order khắc phục.",
+    answer: "Có. Lịch PM sinh ra lệnh bảo trì định kỳ, còn phiếu sự cố có thể chuyển thành lệnh khắc phục.",
   },
   {
     question: "Có hỗ trợ truy vết vật tư thay thế không?",
-    answer: "Có. Vật tư sử dụng được gắn với work order và giao dịch kho giúp kiểm soát không xuất âm tồn.",
+    answer: "Có. Vật tư sử dụng được gắn với lệnh công việc và giao dịch kho giúp kiểm soát không xuất âm tồn.",
   },
   {
     question: "Quản lý có thể theo dõi độ tin cậy thiết bị không?",
