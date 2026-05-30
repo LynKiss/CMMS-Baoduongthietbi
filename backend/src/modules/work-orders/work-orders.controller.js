@@ -64,6 +64,25 @@ const syncTicketForWorkOrder = async (workOrder, nextStatus, transaction = null)
   await Ticket.update(ticketUpdate, { where: { id: workOrder.ticketId }, transaction });
 };
 
+const recomputeWorkOrderCosts = async (workOrder, transaction) => {
+  const partUsages = await PartUsage.findAll({
+    where: { workOrderId: workOrder.id },
+    transaction,
+  });
+  const partsCost = partUsages.reduce((sum, usage) => {
+    const netQuantity = Math.max(0, Number(usage.quantity || 0) - Number(usage.returnedQuantity || 0));
+    return sum + netQuantity * Number(usage.unitCost || 0);
+  }, 0);
+  const roundedPartsCost = Number(partsCost.toFixed(2));
+  await workOrder.update(
+    {
+      partsCost: roundedPartsCost,
+      totalCost: roundedPartsCost + Number(workOrder.laborCost || 0),
+    },
+    { transaction }
+  );
+};
+
 const loadScopedWorkOrder = async (id, user, options = {}) => {
   const workOrder = await WorkOrder.findByPk(id, {
     include: [{ model: Ticket, as: "ticket" }],
@@ -262,6 +281,54 @@ const verifyWorkOrder = asyncHandler(async (req, res) => {
   });
 
   res.json(workOrder);
+});
+
+const rejectWorkOrder = asyncHandler(async (req, res) => {
+  const reason = String(req.body?.reason || "").trim();
+  if (!reason) throw new ApiError(400, "Rejection reason is required");
+
+  const result = await sequelize.transaction(async (transaction) => {
+    const workOrder = await WorkOrder.findByPk(req.params.id, {
+      include: [{ model: Ticket, as: "ticket" }],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!workOrder) throw new ApiError(404, "Work order not found");
+    await assertCanAccessWorkOrder(req.user, workOrder);
+
+    if (workOrder.status !== WORK_ORDER_STATUS.COMPLETED) {
+      throw new ApiError(400, "Only completed work orders can be rejected");
+    }
+
+    const beforeData = workOrder.toJSON();
+    await workOrder.update(
+      {
+        status: WORK_ORDER_STATUS.IN_PROGRESS,
+        completedAt: null,
+        verifiedAt: null,
+        lastRejectedAt: new Date(),
+        lastRejectionReason: reason,
+        reworkCount: Number(workOrder.reworkCount || 0) + 1,
+        resolutionSummary: reason,
+      },
+      { transaction }
+    );
+    await syncTicketForWorkOrder(workOrder, WORK_ORDER_STATUS.IN_PROGRESS, transaction);
+
+    await createAuditLog({
+      actorId: req.user.id,
+      action: "WORK_ORDER_REJECTED",
+      entityType: "WorkOrder",
+      entityId: workOrder.id,
+      beforeData,
+      afterData: workOrder.toJSON(),
+      ipAddress: req.ip,
+    });
+
+    return workOrder;
+  });
+
+  res.json(result);
 });
 
 const closeWorkOrder = asyncHandler(async (req, res) => {
@@ -541,6 +608,94 @@ const bulkAddPartUsage = asyncHandler(async (req, res) => {
   res.status(201).json({ created: result.length, totalAddedLines: result.length, usages: result });
 });
 
+const returnPartUsage = asyncHandler(async (req, res) => {
+  const { id, usageId } = req.params;
+  const result = await sequelize.transaction(async (transaction) => {
+    const workOrder = await WorkOrder.findByPk(id, {
+      include: [{ model: Ticket, as: "ticket" }],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!workOrder) throw new ApiError(404, "Work order not found");
+    await assertCanMutateWorkOrder(req.user, workOrder);
+    if ([WORK_ORDER_STATUS.CLOSED, WORK_ORDER_STATUS.CANCELLED].includes(workOrder.status)) {
+      throw new ApiError(400, "Cannot return parts for a closed or cancelled work order");
+    }
+
+    const usage = await PartUsage.findOne({
+      where: { id: usageId, workOrderId: id },
+      include: [{ model: Part, as: "part" }],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!usage) throw new ApiError(404, "Part usage not found");
+
+    const qty = Number(req.body?.quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw new ApiError(400, "Return quantity must be greater than 0");
+    }
+
+    const remainingQuantity = Number(usage.quantity || 0) - Number(usage.returnedQuantity || 0);
+    if (qty > remainingQuantity) {
+      throw new ApiError(400, `Cannot return more than remaining issued quantity (${remainingQuantity})`);
+    }
+
+    const part = await Part.findByPk(usage.partId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!part || !part.isActive) throw new ApiError(404, "Part not found");
+
+    const beforeData = {
+      workOrder: workOrder.toJSON(),
+      usage: usage.toJSON(),
+      part: part.toJSON(),
+    };
+    await usage.update(
+      { returnedQuantity: Number(usage.returnedQuantity || 0) + qty },
+      { transaction }
+    );
+    await part.update({ stockOnHand: Number(part.stockOnHand || 0) + qty }, { transaction });
+
+    const inventoryTransaction = await InventoryTransaction.create(
+      {
+        partId: part.id,
+        workOrderId: workOrder.id,
+        createdById: req.user.id,
+        type: INVENTORY_TRANSACTION_TYPE.RETURN,
+        quantity: qty,
+        unitCost: usage.unitCost,
+        remarks: req.body?.remarks || `Returned from ${workOrder.workOrderCode}`,
+      },
+      { transaction }
+    );
+
+    await recomputeWorkOrderCosts(workOrder, transaction);
+
+    await createAuditLog({
+      actorId: req.user.id,
+      action: "WORK_ORDER_PART_RETURNED",
+      entityType: "WorkOrder",
+      entityId: workOrder.id,
+      beforeData,
+      afterData: {
+        usageId: usage.id,
+        partId: part.id,
+        partCode: part.partCode,
+        quantity: qty,
+        returnedQuantity: usage.returnedQuantity,
+        stockAfter: part.stockOnHand,
+        transactionId: inventoryTransaction.id,
+      },
+      ipAddress: req.ip,
+    });
+
+    return { usage, part, transaction: inventoryTransaction, workOrder };
+  });
+
+  res.json(result);
+});
+
 module.exports = {
   listWorkOrders,
   getWorkOrderById,
@@ -548,6 +703,7 @@ module.exports = {
   startWorkOrder,
   completeWorkOrder,
   verifyWorkOrder,
+  rejectWorkOrder,
   closeWorkOrder,
   cancelWorkOrder,
   addRepairLog,
@@ -555,4 +711,5 @@ module.exports = {
   deleteRepairLog,
   addPartUsage,
   bulkAddPartUsage,
+  returnPartUsage,
 };
